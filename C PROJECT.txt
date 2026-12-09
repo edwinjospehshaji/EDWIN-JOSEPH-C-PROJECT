@@ -1,0 +1,223 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <ctype.h>
+
+#define MAX_COURSES 50
+#define NAME_LENGTH 100
+#define INPUT_LENGTH 256
+
+typedef struct {
+    char name[NAME_LENGTH];
+    int credits;
+    double grade_point;
+} Course;
+
+int read_line(const char *prompt, char *buffer, size_t size)
+{
+    size_t len;
+
+    printf("%s", prompt);
+
+    if (fgets(buffer, (int)size, stdin) == NULL)
+        return 0;
+
+    len = strlen(buffer);
+
+    if (len > 0 && buffer[len - 1] == '\n') {
+        buffer[len - 1] = '\0';
+    } else {
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+    }
+
+    return 1;
+}
+
+int read_integer(const char *prompt, int min, int max, int *value)
+{
+    char input[INPUT_LENGTH];
+    char *end;
+    long number;
+
+    for (;;) {
+        if (!read_line(prompt, input, sizeof input))
+            return 0;
+
+        errno = 0;
+        number = strtol(input, &end, 10);
+
+        while (isspace((unsigned char)*end))
+            end++;
+
+        if (input[0] != '\0' && end != input &&
+            *end == '\0' && errno != ERANGE &&
+            number >= min && number <= max) {
+            *value = (int)number;
+            return 1;
+        }
+
+        printf("Invalid input. Enter a number from %d to %d.\n",
+               min, max);
+    }
+}
+
+int read_grade_point(const char *prompt, double *value)
+{
+    char input[INPUT_LENGTH];
+    char *end;
+    double number;
+
+    for (;;) {
+        if (!read_line(prompt, input, sizeof input))
+            return 0;
+
+        errno = 0;
+        number = strtod(input, &end);
+
+        while (isspace((unsigned char)*end))
+            end++;
+
+        if (input[0] != '\0' && end != input &&
+            *end == '\0' && errno != ERANGE &&
+            number >= 0.0 && number <= 10.0) {
+            *value = number;
+            return 1;
+        }
+
+        printf("Invalid grade point. Enter a value from 0 to 10.\n");
+    }
+}
+
+void add_course(Course courses[], int *count)
+{
+    char name[NAME_LENGTH];
+    int credits;
+    double grade_point;
+
+    if (*count >= MAX_COURSES) {
+        printf("Course list is full.\n");
+        return;
+    }
+
+    for (;;) {
+        if (!read_line("Enter course name: ", name, sizeof name))
+            return;
+
+        if (name[0] != '\0')
+            break;
+
+        printf("Course name cannot be empty.\n");
+    }
+
+    if (!read_integer("Enter credits: ", 1, 100, &credits))
+        return;
+
+    if (!read_grade_point("Enter grade point (0 to 10): ",
+                          &grade_point))
+        return;
+
+    snprintf(courses[*count].name,
+             sizeof courses[*count].name, "%s", name);
+
+    courses[*count].credits = credits;
+    courses[*count].grade_point = grade_point;
+
+    (*count)++;
+
+    printf("Course added successfully.\n");
+}
+
+void view_courses(const Course courses[], int count)
+{
+    int i;
+
+    if (count == 0) {
+        printf("No courses have been added yet.\n");
+        return;
+    }
+
+    printf("\n%-4s %-30s %-10s %-12s\n",
+           "No.", "Course Name", "Credits", "Grade Point");
+
+    printf("---------------------------------------------------------------\n");
+
+    for (i = 0; i < count; i++) {
+        printf("%-4d %-30s %-10d %-12.2f\n",
+               i + 1,
+               courses[i].name,
+               courses[i].credits,
+               courses[i].grade_point);
+    }
+}
+
+void calculate_sgpa(const Course courses[], int count)
+{
+    int i;
+    int total_credits = 0;
+    double weighted_points = 0.0;
+
+    if (count == 0) {
+        printf("Add at least one course first.\n");
+        return;
+    }
+
+    for (i = 0; i < count; i++) {
+        total_credits += courses[i].credits;
+
+        weighted_points +=
+            courses[i].credits * courses[i].grade_point;
+    }
+
+    printf("\nTotal Credits: %d\n", total_credits);
+    printf("Weighted Grade Points: %.2f\n", weighted_points);
+
+    printf("SGPA: %.2f\n",
+           weighted_points / total_credits);
+}
+
+int main(void)
+{
+    Course courses[MAX_COURSES];
+    int course_count = 0;
+    int choice;
+
+    printf("=====================================\n");
+    printf("     CGPA AND TRANSCRIPT GENERATOR\n");
+    printf("=====================================\n");
+
+    for (;;) {
+        printf("\n1. Add Course\n");
+        printf("2. View All Courses\n");
+        printf("3. Calculate SGPA\n");
+        printf("4. Exit\n");
+
+        if (!read_integer("Enter your choice: ",
+                          1, 4, &choice)) {
+            printf("\nInput ended. Exiting program.\n");
+            break;
+        }
+
+        switch (choice) {
+            case 1:
+                add_course(courses, &course_count);
+                break;
+
+            case 2:
+                view_courses(courses, course_count);
+                break;
+
+            case 3:
+                calculate_sgpa(courses, course_count);
+                break;
+
+            case 4:
+                printf("Thank you for using the program.\n");
+                return 0;
+        }
+    }
+
+    return 0;
+}
